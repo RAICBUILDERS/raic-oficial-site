@@ -2053,7 +2053,8 @@
             <div class="err" id="err" role="alert"></div>
             <button class="btn" type="submit" data-i18n="ct.btn">Quero agendar</button>
             <p class="fine" data-i18n="ct.fine">Resposta em até 1 dia útil. Seus dados são usados só para este contato.
-              <a href="#" style="color:#aab4bf">Política de Privacidade</a></p>
+              <a href="#" style="color:#aab4bf">Política de Privacidade</a>
+            </p>
           </form>
         </div>
       </div>
@@ -2291,10 +2292,10 @@
         var payload = { name: n, whatsapp: rawWa, profile: pl, profile_key: profile, lang: LANG, source: window.location.href, timestamp: new Date().toISOString() };
         var origBtnText = btn.textContent;
         btn.disabled = true; btn.textContent = s.sending;
-        var emailReq = fetch('https://formsubmit.co/ajax/' + FORM_EMAIL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify({
+        var emailReq = (function () {
+          var endpoint = 'https://formsubmit.co/ajax/' + encodeURIComponent(FORM_EMAIL);
+
+          var payload = {
             _subject: 'Novo agendamento — RAIC Builders (' + pl + ')',
             _template: 'table',
             _captcha: 'false',
@@ -2304,8 +2305,50 @@
             perfil: pl,
             idioma_do_site: (LANG === 'en' ? 'English' : 'Portugu\u00eas'),
             pagina: window.location.href
+          };
+
+          function parseResponse(r) {
+            return r.text().then(function (txt) {
+              var data = {};
+              try {
+                data = txt ? JSON.parse(txt) : {};
+              } catch (e) {
+                throw new Error('Resposta inválida do servidor (HTTP ' + r.status + ')');
+              }
+
+              if (!r.ok || !(data.success === true || data.success === 'true')) {
+                throw new Error(data.message || 'Falha no envio (HTTP ' + r.status + ')');
+              }
+
+              return data;
+            });
+          }
+
+          return fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
           })
-        }).then(function (r) { return r.json().then(function (d) { if (!r.ok || !(d.success === true || d.success === 'true')) throw new Error(d.message || 'HTTP ' + r.status); return d }, function () { throw new Error('HTTP ' + r.status) }) });
+            .then(parseResponse)
+            .catch(function (err) {
+              // Fallback com FormData (evita preflight complexo em alguns cenários)
+              var formData = new FormData();
+              Object.keys(payload).forEach(function (key) {
+                formData.append(key, payload[key]);
+              });
+
+              return fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                  'Accept': 'application/json'
+                },
+                body: formData
+              }).then(parseResponse);
+            });
+        })();
         var reqs = [emailReq];
         if (CRM_WEBHOOK_URL) {
           reqs.push(fetch(CRM_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }));
