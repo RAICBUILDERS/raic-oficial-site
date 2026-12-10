@@ -2175,7 +2175,7 @@
           </div>
           <div class="tl rv"><time data-i18n="tl.4t">Prova real</time>
             <div>
-              <h3 data-i18n="tl.4h">A primeira casa, financiada pela Caixa</h3>
+              <h3 data-i18n="tl.4h">Casa financiada pela Caixa</h3>
               <p data-i18n="tl.4p">Engenheiros da Caixa vistoriaram o imóvel em Altamira e o aprovaram como qualquer
                 casa convencional. A primeira casa construída pelo robô foi vendida e financiada, com economia de pelo
                 menos 20% para o comprador.</p>
@@ -2492,7 +2492,11 @@
         if (ph && ph.src && poster) poster.style.backgroundImage = 'url("' + ph.src + '")';
         if (reduce) { if (vidBtn) vidBtn.hidden = true; return }
         heroVid.addEventListener('load', function () {
-          try { heroVid.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*') } catch (e) { }
+          try {
+            heroVid.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+            ytCmd('playVideo');
+          } catch (e) { }
+          setTimeout(function () { heroBox.classList.add('vid-on'); }, 1000);
         });
         window.addEventListener('message', function (e) {
           if (e.source !== heroVid.contentWindow) return;
@@ -2588,13 +2592,10 @@
         var payload = { name: n, whatsapp: rawWa, profile: pl, profile_key: profile, lang: LANG, source: window.location.href, timestamp: new Date().toISOString() };
         var origBtnText = btn.textContent;
         btn.disabled = true; btn.textContent = s.sending;
-        var emailReq = fetch('https://formsubmit.co/ajax/' + FORM_EMAIL, {
+        var emailReq = fetch('/api/send', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
           body: JSON.stringify({
-            _subject: 'Novo agendamento — RAIC Builders (' + pl + ')',
-            _template: 'table',
-            _captcha: 'false',
             _honey: ($('#f-honey') || {}).value || '',
             nome: n,
             whatsapp: rawWa,
@@ -2602,7 +2603,7 @@
             idioma_do_site: (LANG === 'en' ? 'English' : 'Portugu\u00eas'),
             pagina: window.location.href
           })
-        }).then(function (r) { return r.json().then(function (d) { if (!r.ok || !(d.success === true || d.success === 'true')) throw new Error(d.message || 'HTTP ' + r.status); return d }, function () { throw new Error('HTTP ' + r.status) }) });
+        }).then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.success) throw new Error(d.message || 'HTTP ' + r.status); return d }, function () { throw new Error('HTTP ' + r.status) }) });
         var reqs = [emailReq];
         if (CRM_WEBHOOK_URL) {
           reqs.push(fetch(CRM_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }));
