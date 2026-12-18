@@ -2875,7 +2875,7 @@
 
       /* ---------- form ---------- */
       var FORM_EMAIL = 'contato@raicbuilders.com';
-      var CRM_WEBHOOK_URL = ''; /* Optional: paste your CRM / Zapier / Make / n8n webhook URL here */
+      var CRM_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxcd7b0PMl2EezbwEFpV7GqJi9qnQYKbgnL6WJ08IEt8FxAZ_uFKstusJPLf2jwJic6/exec'; /* Google Sheets Apps Script Webhook */
       var UI = {
         pt: { errName: 'Informe seu nome.', errPhone: 'Faltou o DDD ou algum dígito do WhatsApp. Exemplo: (11) 99999-9999.', errProfile: 'Escolha o seu perfil.', errSend: 'Não foi possível enviar agora. Tente novamente ou chame no WhatsApp.', sending: 'Enviando...', thanks: 'Obrigado, ', profile: 'Perfil: ', prod: 'Sua solicitação foi enviada para nossa equipe (contato@raicbuilders.com). Em breve entraremos em contato pelo WhatsApp.', wa: 'Falar agora no WhatsApp', waMsg: function (n, p) { return 'Olá, sou ' + n + ' (' + p + ') e quero agendar uma apresentação da RAIC Builders.' } },
         en: { errName: 'Please enter your name.', errPhone: 'Your WhatsApp number looks incomplete. Include the country and area code. Example: +1 555 555 5555.', errProfile: 'Please choose your profile.', errSend: 'Could not send right now. Please try again or message us on WhatsApp.', sending: 'Sending...', thanks: 'Thank you, ', profile: 'Profile: ', prod: 'Your request has been sent to our team (contato@raicbuilders.com). We will reach out on WhatsApp shortly.', wa: 'Message us on WhatsApp now', waMsg: function (n, p) { return 'Hi, I\u2019m ' + n + ' (' + p + ') and I\u2019d like to schedule a presentation of RAIC Builders.' } }
@@ -2913,7 +2913,25 @@
         }).then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.success) throw new Error(d.message || 'HTTP ' + r.status); return d }, function () { throw new Error('HTTP ' + r.status) }) });
         var reqs = [emailReq];
         if (CRM_WEBHOOK_URL) {
-          reqs.push(fetch(CRM_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }));
+          var qs = new URLSearchParams(window.location.search);
+          var sheetsPayload = {
+            leadId: (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now())).slice(0, 8),
+            dataHora: new Date().toISOString(),
+            nome: n,
+            whatsapp: rawWa,
+            voce_e: pl,
+            utm_source: qs.get('utm_source') || '',
+            utm_medium: qs.get('utm_medium') || '',
+            utm_campaign: qs.get('utm_campaign') || '',
+            utm_content: qs.get('utm_content') || '',
+            utm_term: qs.get('utm_term') || ''
+          };
+          reqs.push(fetch(CRM_WEBHOOK_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(sheetsPayload)
+          }));
         }
         Promise.allSettled(reqs).then(function (results) {
           if (results[0].status === 'fulfilled') {
